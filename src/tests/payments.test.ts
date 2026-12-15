@@ -105,4 +105,35 @@ describe('Payments', () => {
     const staffList = Array.isArray(staff.body.data) ? staff.body.data : staff.body.data.items;
     expect(staffList.length).toBe(1);
   });
+
+  it('initiates and verifies a Flutterwave demo payment', async () => {
+    const { fixture, order } = await placedOrder();
+    const init = await request(app)
+      .post('/api/payments/flutterwave/initiate')
+      .set('Authorization', `Bearer ${fixture.customer.token}`)
+      .send({ orderId: order.id });
+    expect(init.status).toBe(200);
+    expect(init.body.data.txRef).toBeTruthy();
+    expect(init.body.data.publicKey).toBeTruthy();
+
+    const verify = await request(app)
+      .post('/api/payments/flutterwave/verify')
+      .set('Authorization', `Bearer ${fixture.customer.token}`)
+      .send({
+        orderId: order.id,
+        transactionId: `flw_txn_demo_${Date.now()}`,
+        txRef: init.body.data.txRef,
+        amount: order.total
+      });
+    expect(verify.status).toBe(200);
+    expect(verify.body.data.status).toBe('SUCCESS');
+    expect(verify.body.data.provider).toBe('FLUTTERWAVE');
+
+    const tracked = await request(app)
+      .get(`/api/payments/orders/${order.id}`)
+      .set('Authorization', `Bearer ${fixture.customer.token}`);
+    expect(tracked.status).toBe(200);
+    expect(tracked.body.data.status).toBe('SUCCESS');
+    expect(tracked.body.data.transactionId).toBeTruthy();
+  });
 });

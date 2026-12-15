@@ -1,11 +1,28 @@
-import express, { Express } from 'express';
+import express, { Express, Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import path from 'path';
 import { env } from './config/env';
+import { sequelize } from './config/database';
 import routes from './routes';
 import { errorHandler, notFoundHandler } from './middlewares/error';
+
+const healthHandler = async (_req: Request, res: Response) => {
+  let db: 'ok' | 'error' = 'ok';
+  try {
+    await sequelize.query('SELECT 1');
+  } catch {
+    db = 'error';
+  }
+  res.status(db === 'ok' ? 200 : 503).json({
+    success: db === 'ok',
+    name: 'GidiEats API',
+    time: new Date().toISOString(),
+    db,
+    gateway: 'FLUTTERWAVE'
+  });
+};
 
 export const createApp = (): Express => {
   const app = express();
@@ -24,9 +41,9 @@ export const createApp = (): Express => {
   // Serve uploaded images
   app.use('/uploads', express.static(path.resolve(process.cwd(), env.uploadDir)));
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ success: true, name: 'GidiEats API', time: new Date().toISOString() });
-  });
+  // Render free-tier wake + uptime checks (root and /api)
+  app.get('/health', healthHandler);
+  app.get('/api/health', healthHandler);
 
   app.use('/api', routes);
 
