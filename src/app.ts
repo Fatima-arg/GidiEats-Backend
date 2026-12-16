@@ -22,9 +22,11 @@ const healthHandler = async (_req: Request, res: Response) => {
     dbError: dbOk ? null : lastDbError,
     hint: !dbOk && hint.looksLocal
       ? 'Render is using localhost MySQL. Set DATABASE_URL (or DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_SSL=true) to your Aiven cloud database in the Render Environment tab.'
-      : !dbOk
-        ? 'If this is Aiven, allow 0.0.0.0/0 in Allowed IPs and set DB_SSL=true.'
-        : undefined
+      : !dbOk && (lastDbError || '').includes('ENOTFOUND')
+        ? 'This Aiven hostname does not exist in DNS (service deleted, renamed, or a typo). In the Aiven console copy the current Host from Overview → Connection information and update DATABASE_URL / DB_HOST on Render.'
+        : !dbOk
+          ? 'If this is Aiven, allow 0.0.0.0/0 in Allowed IPs and set DB_SSL=true.'
+          : undefined
   });
 };
 

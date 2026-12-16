@@ -64,7 +64,7 @@ Restaurant.init(
     paranoid: true,
     indexes: [
       { unique: true, fields: ['slug'] },
-      { fields: ['city'] },
+      { fields: ['addressCity'] },
       { fields: ['approval_status'] },
       { fields: ['is_active'] }
     ]
