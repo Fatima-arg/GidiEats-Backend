@@ -24,12 +24,28 @@ const parseDatabaseUrl = (rawUrl?: string) => {
 };
 
 const parsedUrl = parseDatabaseUrl(process.env.DATABASE_URL || process.env.DB_URI);
+const nodeEnv = process.env.NODE_ENV || 'development';
 const dbHost = parsedUrl?.host || process.env.DB_HOST || '127.0.0.1';
-const isCloudHost = dbHost.includes('aivencloud.com') || dbHost.includes('render.com') || dbHost.includes('aws') || dbHost.includes('railway');
-const dbSsl = parsedUrl ? parsedUrl.ssl : (bool(process.env.DB_SSL, false) || isCloudHost);
+const isCloudHost =
+  dbHost.includes('aivencloud.com') ||
+  dbHost.includes('aiven.io') ||
+  dbHost.includes('render.com') ||
+  dbHost.includes('amazonaws.com') ||
+  dbHost.includes('railway') ||
+  dbHost.includes('tidbcloud.com');
+const isLocalHost = ['127.0.0.1', 'localhost', '::1'].includes(dbHost);
+const dbSsl = parsedUrl
+  ? parsedUrl.ssl
+  : bool(process.env.DB_SSL, false) || isCloudHost || (nodeEnv === 'production' && !isLocalHost);
+
+if (nodeEnv === 'production' && isLocalHost && !parsedUrl) {
+  console.error(
+    '✗ Production is configured for localhost MySQL. Set DATABASE_URL on Render to your Aiven connection string.'
+  );
+}
 
 export const env = {
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv: nodeEnv,
   port: Number(process.env.PORT || 5001),
   jwtSecret: process.env.JWT_SECRET || 'dev_secret_change_me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',

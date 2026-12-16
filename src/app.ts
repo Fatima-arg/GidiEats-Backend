@@ -4,23 +4,27 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import path from 'path';
 import { env } from './config/env';
-import { sequelize } from './config/database';
+import { dbPublicHint, lastDbError, pingDatabase } from './config/database';
 import routes from './routes';
 import { errorHandler, notFoundHandler } from './middlewares/error';
 
 const healthHandler = async (_req: Request, res: Response) => {
-  let db: 'ok' | 'error' = 'ok';
-  try {
-    await sequelize.query('SELECT 1');
-  } catch {
-    db = 'error';
-  }
-  res.status(db === 'ok' ? 200 : 503).json({
-    success: db === 'ok',
+  const dbOk = await pingDatabase();
+  const hint = dbPublicHint();
+  res.status(dbOk ? 200 : 503).json({
+    success: dbOk,
     name: 'GidiEats API',
     time: new Date().toISOString(),
-    db,
-    gateway: 'FLUTTERWAVE'
+    db: dbOk ? 'ok' : 'error',
+    gateway: 'FLUTTERWAVE',
+    dbTarget: `${hint.host}:${hint.port}/${hint.name}`,
+    dbSsl: hint.ssl,
+    dbError: dbOk ? null : lastDbError,
+    hint: !dbOk && hint.looksLocal
+      ? 'Render is using localhost MySQL. Set DATABASE_URL (or DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_SSL=true) to your Aiven cloud database in the Render Environment tab.'
+      : !dbOk
+        ? 'If this is Aiven, allow 0.0.0.0/0 in Allowed IPs and set DB_SSL=true.'
+        : undefined
   });
 };
 
